@@ -1,21 +1,73 @@
 from flask import Flask, render_template_string, request, redirect, url_for
-import sqlite3
 from datetime import datetime
 import os
+import sqlite3
+
+try:
+    import psycopg2
+    import psycopg2.extras
+    HAS_POSTGRES = True
+except ImportError:
+    HAS_POSTGRES = False
 
 app = Flask(__name__)
-app.secret_key = os.environ.get("INFLUENCER_SECRET_KEY", "dev-secret-change-me")
-DB_PATH = "influencers.db"
+app.secret_key = os.environ.get("INFL_SECRET_KEY", "dev-secret-change-me")
 
-# সম্পূর্ণ কার্যক্ষম এবং স্ক্রিনশটের সাথে হুবহু মিল রেখে বানানো Discovery & Filter UI
+# Neon DB Connection URL (Render Environment Variable থেকে আসবে)
+DATABASE_URL = os.environ.get("DATABASE_URL")
+
+def get_connection():
+    """Neon (PostgreSQL) অথবা লোকাল SQLite কানেকশন রিটার্ন করে"""
+    if DATABASE_URL and HAS_POSTGRES:
+        return psycopg2.connect(DATABASE_URL, sslmode='require')
+    else:
+        return sqlite3.connect("influencers.db")
+
+def init_db():
+    """ডেটাবেস টেবিল তৈরি করে (PostgreSQL এবং SQLite উভয় সমর্থিত)"""
+    conn = get_connection()
+    cur = conn.cursor()
+
+    if DATABASE_URL and HAS_POSTGRES:
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS influencers (
+                id SERIAL PRIMARY KEY,
+                name TEXT,
+                handle TEXT,
+                category TEXT,
+                location TEXT,
+                platform TEXT,
+                followers INTEGER,
+                email TEXT,
+                created_at TEXT
+            )
+        """)
+    else:
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS influencers (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT,
+                handle TEXT,
+                category TEXT,
+                location TEXT,
+                platform TEXT,
+                followers INTEGER,
+                email TEXT,
+                created_at TEXT
+            )
+        """)
+    conn.commit()
+    cur.close()
+    conn.close()
+
+# HTML Template (Discovery SaaS UI)
 HTML = """
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Discovery - Influencer Finder Pro</title>
-    <!-- Tailwind CSS CDN -->
+    <title>Discovery - Influencer Finder Pro (Neon DB)</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/lucide@latest"></script>
 </head>
@@ -28,9 +80,6 @@ HTML = """
             <a href="/" class="p-2.5 hover:bg-slate-100 rounded-xl text-indigo-600 bg-indigo-50"><i data-lucide="home" class="w-5 h-5"></i></a>
             <a href="/" class="p-2.5 hover:bg-slate-100 rounded-xl"><i data-lucide="compass" class="w-5 h-5"></i></a>
             <a href="/" class="p-2.5 hover:bg-slate-100 rounded-xl"><i data-lucide="users" class="w-5 h-5"></i></a>
-            <a href="/" class="p-2.5 hover:bg-slate-100 rounded-xl"><i data-lucide="bookmark" class="w-5 h-5"></i></a>
-            <a href="/" class="p-2.5 hover:bg-slate-100 rounded-xl"><i data-lucide="mail" class="w-5 h-5"></i></a>
-            <a href="/" class="p-2.5 hover:bg-slate-100 rounded-xl"><i data-lucide="bar-chart-2" class="w-5 h-5"></i></a>
         </div>
     </aside>
 
@@ -40,12 +89,12 @@ HTML = """
         <!-- Top Navigation Bar -->
         <header class="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-8 z-10">
             <div class="flex items-center gap-3">
-                <h1 class="text-xl font-bold text-slate-900 tracking-tight">Discovery</h1>
-                <span class="text-xs bg-indigo-50 text-indigo-700 px-2.5 py-0.5 rounded-full font-semibold border border-indigo-100">Pro</span>
+                <h1 class="text-xl font-bold text-slate-900 tracking-tight">Discovery (Neon DB Connected)</h1>
+                <span class="text-xs bg-emerald-50 text-emerald-700 px-2.5 py-0.5 rounded-full font-semibold border border-emerald-100">Live DB</span>
             </div>
             <div class="flex items-center gap-4">
                 <div class="bg-slate-900 text-white px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-2">
-                    <span>📋</span> 7 Pending tasks
+                    <span>⚡</span> Neon Postgres
                 </div>
                 <div class="w-8 h-8 rounded-full bg-indigo-600 text-white flex items-center justify-center font-bold text-sm shadow">
                     J
@@ -56,77 +105,44 @@ HTML = """
         <!-- Content Body -->
         <main class="flex-1 overflow-y-auto p-8 bg-slate-50">
 
-            <!-- Discovery Filter Section (Matching Screenshot) -->
+            <!-- Discovery Filter Section -->
             <div class="bg-white rounded-2xl border border-slate-200 p-6 mb-8 shadow-sm">
-
-                <!-- Search Keywords & Active Filter Pills Top Bar -->
-                <form method="GET" action="/" id="filterForm">
+                <form method="GET" action="/">
                     <div class="mb-4">
                         <div class="relative">
                             <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">🔍</span>
-                            <input type="text" name="q" value="{{ query }}" placeholder="Keywords: fashion, design, marketing, name..." class="w-full pl-10 pr-24 py-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <input type="text" name="q" value="{{ query }}" placeholder="Keywords: fashion, design, name, handle..." class="w-full pl-10 pr-24 py-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
                             <button type="submit" class="absolute right-2 top-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold px-4 py-1.5 rounded-lg transition">Filter</button>
                         </div>
                     </div>
 
-                    <!-- Active Filter Pills -->
-                    <div class="flex flex-wrap items-center gap-2 mb-6">
-                        <span class="text-xs text-slate-400 font-medium">Active filters:</span>
-                        {% if sel_category %}
-                        <span class="bg-slate-100 border border-slate-200 text-slate-700 text-xs px-3 py-1 rounded-full flex items-center gap-2">
-                            Category: <strong>{{ sel_category }}</strong> <a href="/?q={{ query }}" class="text-slate-400 hover:text-red-500">✕</a>
-                        </span>
-                        {% endif %}
-                        {% if sel_location %}
-                        <span class="bg-slate-100 border border-slate-200 text-slate-700 text-xs px-3 py-1 rounded-full flex items-center gap-2">
-                            Location: <strong>{{ sel_location }}</strong> <a href="/?q={{ query }}" class="text-slate-400 hover:text-red-500">✕</a>
-                        </span>
-                        {% endif %}
-                        {% if sel_platform %}
-                        <span class="bg-slate-100 border border-slate-200 text-slate-700 text-xs px-3 py-1 rounded-full flex items-center gap-2">
-                            Platform: <strong>{{ sel_platform }}</strong> <a href="/?q={{ query }}" class="text-slate-400 hover:text-red-500">✕</a>
-                        </span>
-                        {% endif %}
-                        <a href="/" class="text-xs text-indigo-600 hover:underline font-medium ml-2">Clear all</a>
-                    </div>
-
-                    <!-- Search Filters Grid (Screenshot layout) -->
-                    <div class="text-xs font-bold text-slate-700 mb-3 flex items-center justify-between">
-                        <span>Search filters</span>
-                        <a href="/" class="text-indigo-600 hover:underline font-medium">Clear filters</a>
-                    </div>
-
-                    <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-                        <!-- Category -->
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
                         <div>
                             <label class="block text-[11px] font-semibold text-slate-500 mb-1">Category</label>
-                            <input type="text" name="category" value="{{ sel_category }}" placeholder="e.g. Beauty, Tech" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-slate-50/50">
+                            <input type="text" name="category" value="{{ sel_category }}" placeholder="e.g. Beauty" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none bg-slate-50/50">
                         </div>
-                        <!-- Location -->
                         <div>
                             <label class="block text-[11px] font-semibold text-slate-500 mb-1">Location</label>
-                            <input type="text" name="location" value="{{ sel_location }}" placeholder="e.g. New York, Dhaka" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-slate-50/50">
+                            <input type="text" name="location" value="{{ sel_location }}" placeholder="e.g. New York" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none bg-slate-50/50">
                         </div>
-                        <!-- Platform / Account Type -->
                         <div>
                             <label class="block text-[11px] font-semibold text-slate-500 mb-1">Platform</label>
-                            <select name="platform" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-slate-50/50">
+                            <select name="platform" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none bg-slate-50/50">
                                 <option value="">All Platforms</option>
                                 <option value="Instagram" {% if sel_platform == 'Instagram' %}selected{% endif %}>Instagram</option>
                                 <option value="YouTube" {% if sel_platform == 'YouTube' %}selected{% endif %}>YouTube</option>
                                 <option value="TikTok" {% if sel_platform == 'TikTok' %}selected{% endif %}>TikTok</option>
-                                <option value="LinkedIn" {% if sel_platform == 'LinkedIn' %}selected{% endif %}>LinkedIn</option>
                             </select>
                         </div>
-                        <!-- Number of followers -->
                         <div>
                             <label class="block text-[11px] font-semibold text-slate-500 mb-1">Min Followers</label>
-                            <input type="number" name="min_followers" value="{{ min_followers }}" placeholder="e.g. 10000" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-slate-50/50">
+                            <input type="number" name="min_followers" value="{{ min_followers }}" placeholder="e.g. 10000" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none bg-slate-50/50">
                         </div>
                     </div>
 
                     <div class="flex justify-end gap-3 pt-3 border-t border-slate-100">
-                        <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-6 py-2.5 rounded-xl text-xs shadow-sm transition flex items-center gap-2">
+                        <a href="/" class="bg-slate-100 hover:bg-slate-200 text-slate-600 font-semibold px-4 py-2.5 rounded-xl text-xs transition">Reset</a>
+                        <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-6 py-2.5 rounded-xl text-xs shadow-sm transition">
                             🔍 Search Creators
                         </button>
                     </div>
@@ -154,15 +170,11 @@ HTML = """
                 </form>
             </div>
 
-            <!-- Results Table Header & Stats -->
-            <div class="flex justify-between items-center mb-4">
-                <div class="text-sm font-semibold text-slate-700">
+            <!-- Results Table -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden mb-12">
+                <div class="p-4 border-b border-slate-200 text-sm font-semibold text-slate-700">
                     ফলাফল: <span class="text-indigo-600 font-bold">{{ influencers|length }} জন</span> ক্রিয়েটর পাওয়া গেছে
                 </div>
-            </div>
-
-            <!-- Table Section -->
-            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden mb-12">
                 <table class="w-full text-sm text-left border-collapse">
                     <thead class="bg-slate-50/80 border-b border-slate-200 text-slate-500 text-xs uppercase tracking-wider">
                         <tr>
@@ -205,7 +217,7 @@ HTML = """
                             <td colspan="7" class="p-12 text-center text-slate-400">
                                 <div class="text-4xl mb-2">🔍</div>
                                 <div class="font-medium text-slate-600">কোনো ইনফ্লুয়েন্সার পাওয়া যায়নি।</div>
-                                <p class="text-xs text-slate-400 mt-1">উপরের ফিল্টার রিসেট করুন অথবা নতুন ইনফ্লুয়েন্সার যোগ করুন।</p>
+                                <p class="text-xs text-slate-400 mt-1">নতুন ইনফ্লুয়েন্সার যোগ করুন।</p>
                             </td>
                         </tr>
                         {% endfor %}
@@ -216,31 +228,12 @@ HTML = """
         </main>
     </div>
 
-    <!-- Lucide Icons Script -->
     <script>
         lucide.createIcons();
     </script>
 </body>
 </html>
 """
-
-def init_db():
-    conn = sqlite3.connect(DB_PATH)
-    conn.execute("""
-        CREATE TABLE IF NOT EXISTS influencers (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT,
-            handle TEXT,
-            category TEXT,
-            location TEXT,
-            platform TEXT,
-            followers INTEGER,
-            email TEXT,
-            created_at TEXT
-        )
-    """)
-    conn.commit()
-    conn.close()
 
 @app.route('/')
 def index():
@@ -250,34 +243,50 @@ def index():
     platform = request.args.get('platform', '').strip()
     min_followers = request.args.get('min_followers', '').strip()
 
+    conn = get_connection()
+    if DATABASE_URL and HAS_POSTGRES:
+        cur = conn.cursor(cursor_factory=psycopg2.extras.DictCursor)
+    else:
+        conn.row_factory = sqlite3.Row
+        cur = conn.cursor()
+
+    # Query builder
     sql = "SELECT id, name, handle, category, location, platform, followers, email, created_at FROM influencers WHERE 1=1"
     params = []
 
+    # Placeholder switcher (? for sqlite, %s for postgres)
+    ph = "%s" if (DATABASE_URL and HAS_POSTGRES) else "?"
+
     if q:
-        sql += " AND (name LIKE ? OR handle LIKE ? OR category LIKE ? OR location LIKE ?)"
+        sql += f" AND (name LIKE {ph} OR handle LIKE {ph} OR category LIKE {ph} OR location LIKE {ph})"
         like_q = f"%{q}%"
         params.extend([like_q, like_q, like_q, like_q])
 
     if category:
-        sql += " AND category LIKE ?"
+        sql += f" AND category LIKE {ph}"
         params.append(f"%{category}%")
 
     if location:
-        sql += " AND location LIKE ?"
+        sql += f" AND location LIKE {ph}"
         params.append(f"%{location}%")
 
     if platform:
-        sql += " AND platform = ?"
+        sql += f" AND platform = {ph}"
         params.append(platform)
 
     if min_followers.isdigit():
-        sql += " AND followers >= ?"
+        sql += f" AND followers >= {ph}"
         params.append(int(min_followers))
 
     sql += " ORDER BY id DESC"
 
-    conn = sqlite3.connect(DB_PATH)
-    influencers = conn.execute(sql, params).fetchall()
+    cur.execute(sql, params)
+    rows = cur.fetchall()
+
+    # Convert rows to standard tuples for template iteration
+    influencers = [[r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8]] for r in rows]
+
+    cur.close()
     conn.close()
 
     return render_template_string(
@@ -302,20 +311,29 @@ def add():
     email = request.form['email'] or 'No email'
     created_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
-    conn = sqlite3.connect(DB_PATH)
-    conn.execute("""
+    conn = get_connection()
+    cur = conn.cursor()
+    ph = "%s" if (DATABASE_URL and HAS_POSTGRES) else "?"
+
+    cur.execute(f"""
         INSERT INTO influencers (name, handle, category, location, platform, followers, email, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES ({ph}, {ph}, {ph}, {ph}, {ph}, {ph}, {ph}, {ph})
     """, (name, handle, category, location, platform, followers, email, created_at))
+
     conn.commit()
+    cur.close()
     conn.close()
     return redirect(url_for('index'))
 
 @app.route('/delete/<int:id>')
 def delete(id):
-    conn = sqlite3.connect(DB_PATH)
-    conn.execute("DELETE FROM influencers WHERE id = ?", (id,))
+    conn = get_connection()
+    cur = conn.cursor()
+    ph = "%s" if (DATABASE_URL and HAS_POSTGRES) else "?"
+
+    cur.execute(f"DELETE FROM influencers WHERE id = {ph}", (id,))
     conn.commit()
+    cur.close()
     conn.close()
     return redirect(url_for('index'))
 
