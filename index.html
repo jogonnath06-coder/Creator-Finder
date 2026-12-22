@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Influencer Finder Pro</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body class="bg-zinc-50 text-zinc-900 font-sans flex h-screen overflow-hidden">
+
+    <!-- Sidebar -->
+    <aside class="w-16 bg-white border-r border-zinc-200 flex flex-col items-center py-6 gap-6">
+        <div class="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center text-white font-bold text-lg shadow-md">🎯</div>
+        <div class="flex flex-col gap-4 text-zinc-400">
+            <button onclick="switchTab('dashboard')" id="nav-dash" class="p-2 hover:bg-zinc-100 rounded-lg text-indigo-600">🏠</button>
+            <button onclick="switchTab('stats')" id="nav-stats" class="p-2 hover:bg-zinc-100 rounded-lg">📊</button>
+        </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <div class="flex-1 flex flex-col overflow-hidden">
+
+        <!-- Header -->
+        <header class="h-16 bg-white border-b border-zinc-200 flex items-center justify-between px-8">
+            <div>
+                <h1 class="text-xl font-bold text-zinc-800">Advanced profile search</h1>
+                <p class="text-xs text-zinc-500">Find potential content creators to invite to your agency</p>
+            </div>
+            <div class="flex items-center gap-4">
+                <span class="bg-indigo-50 text-indigo-700 text-xs font-semibold px-3 py-1.5 rounded-full border border-indigo-100">GitHub Pages Ready</span>
+            </div>
+        </header>
+
+        <!-- Content Body -->
+        <main class="flex-1 overflow-y-auto p-8">
+
+            <!-- Add Form Card -->
+            <div class="bg-white rounded-2xl border border-zinc-200 p-6 mb-8 shadow-sm">
+                <h2 class="text-md font-semibold mb-4 text-zinc-700">➕ নতুন ইনফ্লুয়েন্সার যোগ করুন</h2>
+                <form id="addForm" onsubmit="addInfluencer(event)" class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                    <input type="text" id="name" placeholder="নাম (যেমন: Cristiano Ronaldo)" required class="border border-zinc-300 rounded-lg px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <input type="text" id="handle" placeholder="হ্যান্ডেল (যেমন: @cristiano)" required class="border border-zinc-300 rounded-lg px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <select id="platform" class="border border-zinc-300 rounded-lg px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <option value="Instagram">Instagram</option>
+                        <option value="YouTube">YouTube</option>
+                        <option value="TikTok">TikTok</option>
+                        <option value="LinkedIn">LinkedIn</option>
+                    </select>
+                    <input type="text" id="followers" placeholder="ফলোয়ার্স (যেমন: 658M)" required class="border border-zinc-300 rounded-lg px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <input type="text" id="avg_likes" placeholder="এভারেজ লাইক (যেমন: 7.6M)" class="border border-zinc-300 rounded-lg px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <input type="text" id="engagement_rate" placeholder="এনগেজমেন্ট রেট (যেমন: 1.2%)" class="border border-zinc-300 rounded-lg px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <input type="text" id="email" placeholder="ইমেইল (বা No email)" class="border border-zinc-300 rounded-lg px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <select id="account_type" class="border border-zinc-300 rounded-lg px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <option value="Creator">Creator</option>
+                        <option value="Business">Business</option>
+                    </select>
+                    <div class="md:col-span-4 flex justify-between items-center">
+                        <input type="text" id="searchInput" oninput="renderTable()" placeholder="🔍 নাম বা প্ল্যাটফর্ম দিয়ে খুঁজুন..." class="border border-zinc-300 rounded-lg px-4 py-2 text-sm w-72 focus:outline-none">
+                        <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white font-medium px-6 py-2 rounded-lg text-sm shadow-sm transition">সংরক্ষণ করুন</button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Table Section -->
+            <div class="bg-white rounded-2xl border border-zinc-200 shadow-sm overflow-hidden">
+                <div class="p-6 border-b border-zinc-200 flex justify-between items-center">
+                    <h3 class="font-semibold text-zinc-800">সর্বমোট ফলাফল: <span id="totalCount" class="text-indigo-600">0 জন</span></h3>
+                </div>
+                <table class="w-full text-sm text-left border-collapse">
+                    <thead class="bg-zinc-50 border-b border-zinc-200 text-zinc-500 text-xs uppercase tracking-wider">
+                        <tr>
+                            <th class="p-4 font-semibold">Creator</th>
+                            <th class="p-4 font-semibold">Platform</th>
+                            <th class="p-4 font-semibold">Followers</th>
+                            <th class="p-4 font-semibold">Average likes</th>
+                            <th class="p-4 font-semibold">Engagement rate</th>
+                            <th class="p-4 font-semibold">Email</th>
+                            <th class="p-4 font-semibold">Account type</th>
+                            <th class="p-4 font-semibold text-right">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody" class="divide-y divide-zinc-100">
+                        <!-- JS renders rows here -->
+                    </tbody>
+                </table>
+            </div>
+
+        </main>
+    </div>
+
+    <script>
+        // Initial Data if empty
+        let influencers = JSON.parse(localStorage.getItem('influencers')) || [
+            { id: 1, name: "Cristiano Ronaldo", handle: "@cristiano", platform: "Instagram", followers: "658M", avg_likes: "7.6M", engagement_rate: "1.2%", email: "No email", account_type: "Creator" },
+            { id: 2, name: "Leo Messi", handle: "@leomessi", platform: "Instagram", followers: "505M", avg_likes: "2.4M", engagement_rate: "0.48%", email: "No email", account_type: "Business" }
+        ];
+
+        function saveAndRender() {
+            localStorage.setItem('influencers', JSON.stringify(influencers));
+            renderTable();
+        }
+
+        function addInfluencer(event) {
+            event.preventDefault();
+            const newItem = {
+                id: Date.now(),
+                name: document.getElementById('name').value,
+                handle: document.getElementById('handle').value,
+                platform: document.getElementById('platform').value,
+                followers: document.getElementById('followers').value,
+                avg_likes: document.getElementById('avg_likes').value || 'N/A',
+                engagement_rate: document.getElementById('engagement_rate').value || 'N/A',
+                email: document.getElementById('email').value || 'No email',
+                account_type: document.getElementById('account_type').value
+            };
+            influencers.unshift(newItem);
+            saveAndRender();
+            document.getElementById('addForm').reset();
+        }
+
+        function deleteInfluencer(id) {
+            influencers = influencers.filter(inf => inf.id !== id);
+            saveAndRender();
+        }
+
+        function renderTable() {
+            const search = document.getElementById('searchInput').value.toLowerCase();
+            const tbody = document.getElementById('tableBody');
+            tbody.innerHTML = '';
+
+            const filtered = influencers.filter(inf =>
+                inf.name.toLowerCase().includes(search) ||
+                inf.platform.toLowerCase().includes(search) ||
+                inf.handle.toLowerCase().includes(search)
+            );
+
+            document.getElementById('totalCount').innerText = filtered.length + ' জন';
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="8" class="p-8 text-center text-zinc-400">কোনো ইনফ্লুয়েন্সার পাওয়া যায়নি।</td></tr>`;
+                return;
+            }
+
+            filtered.forEach(inf => {
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-zinc-50/80 transition";
+                tr.innerHTML = `
+                    <td class="p-4 flex items-center gap-3">
+                        <div class="w-9 h-9 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-xs">
+                            ${inf.name.charAt(0)}
+                        </div>
+                        <div>
+                            <div class="font-semibold text-zinc-900">${inf.name}</div>
+                            <div class="text-zinc-400 text-xs">${inf.handle}</div>
+                        </div>
+                    </td>
+                    <td class="p-4"><span class="px-2.5 py-1 rounded-full text-xs font-medium bg-pink-50 text-pink-700">${inf.platform}</span></td>
+                    <td class="p-4 font-medium text-zinc-700">${inf.followers}</td>
+                    <td class="p-4 text-zinc-600">${inf.avg_likes}</td>
+                    <td class="p-4 text-zinc-600">${inf.engagement_rate}</td>
+                    <td class="p-4 text-rose-500 font-medium text-xs">${inf.email}</td>
+                    <td class="p-4"><span class="px-2.5 py-1 rounded-full text-xs font-medium bg-zinc-100 text-zinc-700">${inf.account_type}</span></td>
+                    <td class="p-4 text-right">
+                        <button onclick="deleteInfluencer(${inf.id})" class="text-red-500 hover:text-red-700 text-xs font-semibold px-2 py-1 rounded bg-red-50 hover:bg-red-100">ডিলিট</button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // Initial render
+        renderTable();
+    </script>
+</body>
+</html>

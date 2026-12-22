@@ -1,0 +1,5 @@
+influencers.db
+__pycache__/
+.env
+.venv/
+exports/

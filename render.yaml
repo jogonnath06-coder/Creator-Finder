@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: influencer-finder
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn code:app
+    envVars:
+      - key: INFLUENCER_SECRET_KEY
+        generateValue: true

@@ -1,0 +1,26 @@
+[
+  {
+    "id": 1,
+    "name": "Cristiano Ronaldo",
+    "handle": "@cristiano",
+    "platform": "Instagram",
+    "followers": "658M",
+    "avg_likes": "7.6M",
+    "engagement_rate": "1.2%",
+    "email": "No email",
+    "account_type": "Creator",
+    "created_at": "2026-12-21 22:23:23"
+  },
+  {
+    "id": 2,
+    "name": "Leo Messi",
+    "handle": "@leomessi",
+    "platform": "Instagram",
+    "followers": "505M",
+    "avg_likes": "2.4M",
+    "engagement_rate": "0.48%",
+    "email": "No email",
+    "account_type": "Business",
+    "created_at": "2026-12-21 22:28:28"
+  }
+]
